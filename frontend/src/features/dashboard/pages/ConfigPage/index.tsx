@@ -71,7 +71,10 @@ export default function ConfigPage() {
   const [summaryLoading, setSummaryLoading] = useState(true)
 
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id) {
+      setSummaryLoading(false)
+      return
+    }
     const userId = user.id
     const hasUploadLimits = user.has_upload_limits
     const uploadLimit = user.upload_limit
@@ -119,6 +122,9 @@ export default function ConfigPage() {
             duration: 4000,
           })
         }
+      })
+      .finally(() => {
+        if (active) setSummaryLoading(false)
       })
 
     if (isOwner) {

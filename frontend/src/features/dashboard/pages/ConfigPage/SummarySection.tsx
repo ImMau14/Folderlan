@@ -86,8 +86,7 @@ export default function SummarySection({ stats, loading = false }: SummarySectio
     {
       icon: <FaFolderOpen className="text-sm" />,
       label: t("config.summary.files"),
-      value: loading ? "—" : String(stats.accessibleCount),
-      sub: loading ? undefined : formatBytes(stats.accessibleBytes),
+      value: loading ? "—" : `${stats.accessibleCount} (${formatBytes(stats.accessibleBytes)})`,
       tone: "primary",
     },
     {
