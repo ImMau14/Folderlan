@@ -66,6 +66,7 @@ pub async fn start_watcher(
     let handle = tokio::spawn(async move {
         let mut prune_interval = tokio::time::interval(Duration::from_secs(prune_interval_secs()));
         prune_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let mut event_seq: u64 = 0;
 
         loop {
             tokio::select! {
@@ -90,14 +91,17 @@ pub async fn start_watcher(
                             break;
                         }
                         Some(Ok(event)) => {
+                            event_seq += 1;
+                            let seq = event_seq;
                             let uploads_root = uploads_root.clone();
                             let tmp_dir = tmp_dir_canon.clone();
                             let queue = db_queue.clone();
                             let owner = owner_user_id_opt;
                             tokio::spawn(async move {
-                                if let Err(e) =
-                                    handle_notify_event(event, uploads_root, tmp_dir, queue, owner)
-                                        .await
+                                if let Err(e) = handle_notify_event(
+                                    event, uploads_root, tmp_dir, queue, seq, owner,
+                                )
+                                .await
                                 {
                                     error!("Watcher processing error: {:?}", e);
                                 }

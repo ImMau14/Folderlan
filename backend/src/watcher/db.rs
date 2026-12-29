@@ -3,7 +3,7 @@ use sqlx::SqlitePool;
 use std::collections::HashMap;
 use std::path::Path;
 use tokio::sync::mpsc::{self, error::TrySendError};
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 use super::metrics::incr_metric;
 
@@ -19,10 +19,28 @@ pub enum DbJob {
         internal_path: String,
         size_bytes: u64,
         owner_user_id: i64,
+        seq: u64,
     },
     MarkDeleted {
         internal_path: String,
+        seq: u64,
     },
+}
+
+impl DbJob {
+    fn internal_path(&self) -> &str {
+        match self {
+            DbJob::Register { internal_path, .. } | DbJob::MarkDeleted { internal_path, .. } => {
+                internal_path
+            }
+        }
+    }
+
+    fn seq(&self) -> u64 {
+        match self {
+            DbJob::Register { seq, .. } | DbJob::MarkDeleted { seq, .. } => *seq,
+        }
+    }
 }
 
 /// Handle to the single-writer database queue. Cheap to clone (sender only).
@@ -56,9 +74,11 @@ impl DbQueue {
 }
 
 /// Single writer: drains the queue in batches and deduplicates by internal
-/// path (last event wins), so SQLite never sees concurrent writers and
-/// repeated Create/Modify events collapse into a single upsert.
+/// path (highest event sequence wins), so SQLite never sees concurrent writers
+/// and repeated Create/Modify events collapse into a single upsert.
 async fn db_worker(pool: SqlitePool, mut rx: mpsc::Receiver<DbJob>) {
+    let mut latest_applied_seq: HashMap<String, u64> = HashMap::new();
+
     loop {
         let first = match rx.recv().await {
             Some(job) => job,
@@ -75,37 +95,51 @@ async fn db_worker(pool: SqlitePool, mut rx: mpsc::Receiver<DbJob>) {
         }
 
         let batch = dedup_jobs(jobs);
-        if let Err(e) = process_batch(&pool, batch).await {
+        if let Err(e) = process_batch(&pool, batch, &mut latest_applied_seq).await {
             error!("Watcher DB batch failed: {:?}", e);
         }
     }
 }
 
-/// Collapse jobs for the same file: the last enqueued job wins.
+/// Collapse jobs for the same file: the highest event sequence wins.
 fn dedup_jobs(jobs: Vec<DbJob>) -> HashMap<String, DbJob> {
     let mut map = HashMap::with_capacity(jobs.len());
     for job in jobs {
-        let key = match &job {
-            DbJob::Register { internal_path, .. } => internal_path.clone(),
-            DbJob::MarkDeleted { internal_path } => internal_path.clone(),
-        };
-        map.insert(key, job);
+        let key = job.internal_path().to_string();
+        if map
+            .get(&key)
+            .is_none_or(|existing: &DbJob| job.seq() >= existing.seq())
+        {
+            map.insert(key, job);
+        }
     }
     map
 }
 
-async fn process_batch(pool: &SqlitePool, jobs: HashMap<String, DbJob>) -> Result<(), sqlx::Error> {
-    for (_key, job) in jobs {
-        let job_desc = match &job {
-            DbJob::Register { internal_path, .. } => internal_path.clone(),
-            DbJob::MarkDeleted { internal_path } => internal_path.clone(),
-        };
+async fn process_batch(
+    pool: &SqlitePool,
+    jobs: HashMap<String, DbJob>,
+    latest_applied_seq: &mut HashMap<String, u64>,
+) -> Result<(), sqlx::Error> {
+    for (key, job) in jobs {
+        let seq = job.seq();
+        if let Some(&applied) = latest_applied_seq.get(&key)
+            && seq <= applied
+        {
+            debug!(
+                "Skipping stale watcher DB job for {} (seq {} <= {})",
+                key, seq, applied
+            );
+            continue;
+        }
+        let job_desc = key.clone();
 
         let result = match job {
             DbJob::Register {
                 internal_path,
                 size_bytes,
                 owner_user_id,
+                ..
             } => {
                 let file_name = Path::new(&internal_path)
                     .file_name()
@@ -152,7 +186,7 @@ async fn process_batch(pool: &SqlitePool, jobs: HashMap<String, DbJob>) -> Resul
                     incr_metric("files_registered");
                 })
             }
-            DbJob::MarkDeleted { internal_path } => sqlx::query!(
+            DbJob::MarkDeleted { internal_path, .. } => sqlx::query!(
                 "UPDATE Files SET is_deleted = 1 WHERE internal_path = ?",
                 internal_path
             )
@@ -174,6 +208,7 @@ async fn process_batch(pool: &SqlitePool, jobs: HashMap<String, DbJob>) -> Resul
             error!("Watcher DB statement failed for {}: {:?}", job_desc, e);
             return Err(e);
         }
+        latest_applied_seq.insert(key, seq);
     }
 
     Ok(())

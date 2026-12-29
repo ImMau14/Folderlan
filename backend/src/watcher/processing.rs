@@ -14,6 +14,7 @@ pub async fn handle_notify_event(
     uploads_root: PathBuf,
     tmp_dir: Option<PathBuf>,
     queue: Option<DbQueue>,
+    event_seq: u64,
     owner_user_id_opt: Option<i64>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if event.paths.is_empty() {
@@ -63,6 +64,7 @@ pub async fn handle_notify_event(
                             }
                             queue.enqueue(DbJob::MarkDeleted {
                                 internal_path: internal,
+                                seq: event_seq,
                             });
                             incr_metric("remove_events");
                             incr_metric("events_processed");
@@ -101,6 +103,7 @@ pub async fn handle_notify_event(
                     if let Some(queue) = &queue {
                         queue.enqueue(DbJob::MarkDeleted {
                             internal_path: internal_path.clone(),
+                            seq: event_seq,
                         });
                         incr_metric("remove_events");
                     }
@@ -121,6 +124,7 @@ pub async fn handle_notify_event(
                         internal_path: internal_path.clone(),
                         size_bytes: file_size,
                         owner_user_id: owner_id,
+                        seq: event_seq,
                     });
                 } else {
                     info!("New file detected (no DB): {}", internal_path);
@@ -147,6 +151,7 @@ pub async fn handle_notify_event(
                     if let Some(queue) = &queue {
                         queue.enqueue(DbJob::MarkDeleted {
                             internal_path: internal,
+                            seq: event_seq,
                         });
                     } else {
                         info!("File removed (no DB): {}", internal);
