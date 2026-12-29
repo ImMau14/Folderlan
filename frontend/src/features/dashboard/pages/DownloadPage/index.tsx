@@ -29,6 +29,7 @@ import ActionBar from "./ActionBar"
 import DeleteModal from "./DeleteModal"
 import PermissionModal from "./PermissionModal"
 import Pagination from "../../components/Pagination"
+import { useTransfers } from "../../context/TransferContext"
 
 const PAGE_SIZE = 25
 
@@ -51,6 +52,14 @@ export default function DownloadPage() {
   const { toast } = useToast()
   const { t } = useI18n()
   const { openComponent } = useModal()
+  const {
+    startDownload,
+    startDownloads,
+    pauseDownload,
+    resumeDownload,
+    cancelDownload,
+    getDownload,
+  } = useTransfers()
 
   // The API client is created once per auth token; a new token yields a new client.
   const apiClient = useMemo(() => {
@@ -161,6 +170,12 @@ export default function DownloadPage() {
     }, 400)
   }, [])
 
+  useEffect(() => {
+    return () => {
+      if (searchTimeout.current) clearTimeout(searchTimeout.current)
+    }
+  }, [])
+
   // Count of active filters (everything except the search box).
   const activeFilterCount = useMemo(() => {
     const { name: _name, ...rest } = filters
@@ -217,37 +232,14 @@ export default function DownloadPage() {
   }, [])
 
   /**
-   * Download a single file: fetch its blob, create a temporary anchor element
-   * and click it so the browser starts the download.
+   * Queue a single file download through the global TransferContext so progress,
+   * pause/resume and cancel stay live across route changes.
    */
   const handleDoubleClick = useCallback(
-    async (file: FileItem) => {
-      const result = await apiClient.downloadFile(file.id)
-      if (result.success) {
-        const url = URL.createObjectURL(result.data.blob)
-        const a = document.createElement("a")
-        a.href = url
-        a.download = result.data.filename ?? file.name
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        URL.revokeObjectURL(url)
-        toast({
-          type: "success",
-          title: t("download.toast.downloaded"),
-          description: t("download.toast.downloadedDesc", { name: file.name }),
-          duration: 3000,
-        })
-      } else {
-        toast({
-          type: "error",
-          title: t("download.toast.fetchError"),
-          description: result.error.message,
-          duration: 4000,
-        })
-      }
+    (file: FileItem) => {
+      startDownload(file)
     },
-    [apiClient, toast, t]
+    [startDownload]
   )
 
   // Flip a single file's visibility and update the row in place.
@@ -278,16 +270,14 @@ export default function DownloadPage() {
     [apiClient, toast, t]
   )
 
-  // Download every selected file sequentially to avoid flooding the server.
-  const handleDownloadSelected = useCallback(async () => {
+  // Queue all selected files for download via the global TransferContext.
+  const handleDownloadSelected = useCallback(() => {
     if (selectedIds.size === 0) return
-    for (const fileId of selectedIds) {
-      const file = files.find((f) => f.id === fileId)
-      if (file) {
-        await handleDoubleClick(file)
-      }
+    const selected = files.filter((f) => selectedIds.has(f.id))
+    if (selected.length > 0) {
+      startDownloads(selected)
     }
-  }, [selectedIds, files, handleDoubleClick])
+  }, [selectedIds, files, startDownloads])
 
   // Re-fetch the current page without resetting pagination (used by modals).
   const refetchCurrent = useCallback(() => {
@@ -380,6 +370,7 @@ export default function DownloadPage() {
       if (
         target.closest("[data-file-card]") ||
         target.closest("[data-action-bar]") ||
+        target.closest("[data-transfer-dock]") ||
         target.closest("[data-modal]")
       ) {
         return
@@ -424,6 +415,10 @@ export default function DownloadPage() {
           onSelect={handleSelectFile}
           onDoubleClick={handleDoubleClick}
           onToggleVisibility={handleToggleVisibility}
+          getDownload={getDownload}
+          onPauseDownload={pauseDownload}
+          onResumeDownload={resumeDownload}
+          onCancelDownload={cancelDownload}
         />
 
         {files.length > 0 && (

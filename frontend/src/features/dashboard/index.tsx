@@ -7,7 +7,9 @@ import { useAuth } from "@auth/context/AuthContext"
 import Menu from "./components/Menu"
 import TopBar from "./components/TopBar"
 import BottomNav from "./components/BottomNav"
+import TransferDock from "./components/TransferDock"
 import { BottomNavProvider, useBottomNav } from "./components/BottomNavContext"
+import { TransferProvider } from "./context/TransferContext"
 
 const MOBILE_BREAKPOINT = 768
 
@@ -66,9 +68,12 @@ function DashboardContent() {
 
 export const DashboardLayout: FC = () => {
   return (
-    <BottomNavProvider>
-      <DashboardContent />
-    </BottomNavProvider>
+    <TransferProvider>
+      <BottomNavProvider>
+        <DashboardContent />
+        <TransferDock />
+      </BottomNavProvider>
+    </TransferProvider>
   )
 }
 

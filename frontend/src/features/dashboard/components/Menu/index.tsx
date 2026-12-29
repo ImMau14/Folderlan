@@ -14,6 +14,7 @@ import { FiSettings } from "react-icons/fi"
 import type { IconType } from "react-icons"
 
 import { useI18n } from "@i18n/context/I18nContext"
+import { useTransfers } from "../../context/TransferContext"
 
 export type View = "upload" | "download" | "config" | "users"
 
@@ -40,6 +41,8 @@ export const Menu: FC<MenuProps> = ({ basePath = "/dashboard", isOwner = false }
   const [activeView, setActiveView] = useState<View | null>(null)
   const location = useLocation()
   const { t } = useI18n()
+  const { activeUploadCount, pausedUploadCount, activeDownloadCount, pausedDownloadCount } =
+    useTransfers()
 
   useEffect(() => {
     const match = OPTIONS.find((opt) => location.pathname.startsWith(`${basePath}/${opt.name}`))
@@ -47,6 +50,22 @@ export const Menu: FC<MenuProps> = ({ basePath = "/dashboard", isOwner = false }
   }, [location.pathname, basePath])
 
   const visibleOptions = OPTIONS.filter((opt) => !opt.adminOnly || isOwner)
+
+  const getBadge = (name: View) => {
+    if (name === "upload") {
+      return {
+        count: activeUploadCount + pausedUploadCount,
+        pulse: activeUploadCount > 0,
+      }
+    }
+    if (name === "download") {
+      return {
+        count: activeDownloadCount + pausedDownloadCount,
+        pulse: activeDownloadCount > 0,
+      }
+    }
+    return { count: 0, pulse: false }
+  }
 
   return (
     <aside className="stagger-group grid grid-rows-[auto_1fr_auto] border-r border-ui-border bg-ui-base">
@@ -63,15 +82,20 @@ export const Menu: FC<MenuProps> = ({ basePath = "/dashboard", isOwner = false }
         </h2>
         <nav>
           <ul className="stagger-group flex flex-col gap-1.5">
-            {visibleOptions.map((option) => (
-              <MenuLink
-                key={option.name}
-                to={`${basePath}/${option.name}`}
-                icon={option.icon}
-                label={t(option.labelKey)}
-                isActive={activeView === option.name}
-              />
-            ))}
+            {visibleOptions.map((option) => {
+              const badge = getBadge(option.name)
+              return (
+                <MenuLink
+                  key={option.name}
+                  to={`${basePath}/${option.name}`}
+                  icon={option.icon}
+                  label={t(option.labelKey)}
+                  isActive={activeView === option.name}
+                  badgeCount={badge.count}
+                  badgePulse={badge.pulse}
+                />
+              )
+            })}
           </ul>
         </nav>
       </section>

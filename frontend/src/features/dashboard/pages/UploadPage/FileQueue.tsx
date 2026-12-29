@@ -1,6 +1,6 @@
 import { type FC } from "react"
 import { GiFiles } from "react-icons/gi"
-import { FaPlay, FaStop } from "react-icons/fa6"
+import { FaPlay, FaStop, FaTrashCan } from "react-icons/fa6"
 
 import FloatingContainer from "../../components/FloatingContainer"
 import FileContainer from "./FileContainer"
@@ -21,6 +21,7 @@ interface FileQueueProps {
   onToggleFile: (key: string, status: UploadQueueStatus) => void
   onStartAll: () => void
   onPauseAll: () => void
+  onClearCompleted?: () => void
 }
 
 export const FileQueue: FC<FileQueueProps> = ({
@@ -29,6 +30,7 @@ export const FileQueue: FC<FileQueueProps> = ({
   onToggleFile,
   onStartAll,
   onPauseAll,
+  onClearCompleted,
 }) => {
   const completedCount = files.filter((file) => file.status === "done").length
   const { t } = useI18n()
@@ -71,6 +73,17 @@ export const FileQueue: FC<FileQueueProps> = ({
                 <FaStop aria-hidden />
                 <span className="sr-only">{t("upload.queue.pauseAllLabel")}</span>
               </button>
+              {completedCount > 0 && onClearCompleted && (
+                <button
+                  onClick={onClearCompleted}
+                  className="rounded-xl border-2 border-ui-border-muted bg-ui-front p-2 text-ui-text-muted shadow-ui transition-transform duration-150 hover:scale-110 hover:text-ui-danger"
+                  aria-label={t("transfers.clearDone")}
+                  title={t("transfers.clearDone")}
+                >
+                  <FaTrashCan aria-hidden />
+                  <span className="sr-only">{t("transfers.clearDone")}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

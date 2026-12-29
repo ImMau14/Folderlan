@@ -260,6 +260,9 @@
     "toast": {
       "downloaded": "Download started",
       "downloadedDesc": "\"{{name}}\" is being downloaded.",
+      "downloadComplete": "Download complete",
+      "downloadCompleteDesc": "\"{{name}}\" finished downloading.",
+      "downloadError": "Download error",
       "deleteSuccess": "File deleted",
       "deleteSuccessDesc": "\"{{name}}\" was deleted.",
       "deleteError": "Delete failed",
@@ -484,6 +487,34 @@
     "showing": "Showing {{start}}-{{end}} of {{total}}",
     "previous": "Previous",
     "next": "Next"
+  },
+  "transfers": {
+    "title": "Transfers",
+    "downloads": "Downloads",
+    "uploads": "Uploads",
+    "downloadingCount": "{{count}} downloading",
+    "uploadingCount": "{{count}} uploading",
+    "pausedCount": "{{count}} paused",
+    "withErrors": "With errors",
+    "allDone": "Transfers complete",
+    "viewQueue": "View queue",
+    "pause": "Pause",
+    "resume": "Resume",
+    "retry": "Retry",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss",
+    "pauseAll": "Pause all",
+    "resumeAll": "Resume all",
+    "clearDone": "Clear completed",
+    "expand": "Expand",
+    "collapse": "Collapse",
+    "status": {
+      "idle": "Waiting",
+      "uploading": "Uploading",
+      "paused": "Paused",
+      "done": "Completed",
+      "error": "Error"
+    }
   },
   "notFound": {
     "title": "404: This page does not exist",

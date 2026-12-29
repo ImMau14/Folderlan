@@ -11,6 +11,7 @@ import { FaMagnifyingGlass } from "react-icons/fa6"
 
 import { useI18n } from "@i18n/context/I18nContext"
 import type { FileItem } from "@shared/utils/ApiClient/types"
+import type { DownloadItem } from "../../context/TransferContext"
 import FileCard from "./FileCard"
 
 interface FileGridProps {
@@ -20,6 +21,10 @@ interface FileGridProps {
   onSelect: (file: FileItem) => void
   onDoubleClick: (file: FileItem) => void
   onToggleVisibility: (file: FileItem) => void
+  getDownload: (fileId: number) => DownloadItem | undefined
+  onPauseDownload: (fileId: number) => void
+  onResumeDownload: (fileId: number) => void
+  onCancelDownload: (fileId: number) => void
 }
 
 export default function FileGrid({
@@ -29,6 +34,10 @@ export default function FileGrid({
   onSelect,
   onDoubleClick,
   onToggleVisibility,
+  getDownload,
+  onPauseDownload,
+  onResumeDownload,
+  onCancelDownload,
 }: FileGridProps) {
   const { t } = useI18n()
 
@@ -79,6 +88,10 @@ export default function FileGrid({
             onSelect={onSelect}
             onDoubleClick={onDoubleClick}
             onToggleVisibility={onToggleVisibility}
+            download={getDownload(file.id)}
+            onPauseDownload={onPauseDownload}
+            onResumeDownload={onResumeDownload}
+            onCancelDownload={onCancelDownload}
             index={idx}
           />
         ))}

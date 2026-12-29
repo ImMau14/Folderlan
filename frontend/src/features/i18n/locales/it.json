@@ -260,6 +260,9 @@
     "toast": {
       "downloaded": "Download avviato",
       "downloadedDesc": "\"{{name}}\" è in fase di download.",
+      "downloadComplete": "Download completato",
+      "downloadCompleteDesc": "\"{{name}}\" è stato scaricato.",
+      "downloadError": "Errore di download",
       "deleteSuccess": "File eliminato",
       "deleteSuccessDesc": "\"{{name}}\" è stato eliminato.",
       "deleteError": "Errore durante l'eliminazione",
@@ -484,6 +487,34 @@
     "showing": "Mostrando {{start}}-{{end}} di {{total}}",
     "previous": "Precedente",
     "next": "Successivo"
+  },
+  "transfers": {
+    "title": "Trasferimenti",
+    "downloads": "Download",
+    "uploads": "Caricamenti",
+    "downloadingCount": "{{count}} in download",
+    "uploadingCount": "{{count}} in caricamento",
+    "pausedCount": "{{count}} in pausa",
+    "withErrors": "Con errori",
+    "allDone": "Trasferimenti completati",
+    "viewQueue": "Vedi coda",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "retry": "Riprova",
+    "cancel": "Annulla",
+    "dismiss": "Chiudi",
+    "pauseAll": "Metti in pausa tutto",
+    "resumeAll": "Riprendi tutto",
+    "clearDone": "Cancella completati",
+    "expand": "Espandi",
+    "collapse": "Comprimi",
+    "status": {
+      "idle": "In attesa",
+      "uploading": "Caricamento",
+      "paused": "In pausa",
+      "done": "Completato",
+      "error": "Errore"
+    }
   },
   "notFound": {
     "title": "404: Questa pagina non esiste",

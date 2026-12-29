@@ -70,6 +70,13 @@ pub fn build_cors(off_cors: bool, address: &str, port: u16) -> Cors {
             .allowed_headers(vec![
                 actix_web::http::header::CONTENT_TYPE,
                 actix_web::http::header::AUTHORIZATION,
+                actix_web::http::header::RANGE,
+            ])
+            .expose_headers(vec![
+                actix_web::http::header::CONTENT_DISPOSITION,
+                actix_web::http::header::CONTENT_LENGTH,
+                actix_web::http::header::CONTENT_RANGE,
+                actix_web::http::header::ACCEPT_RANGES,
             ])
             .max_age(3600),
         |cors, origin| cors.allowed_origin(origin.as_str()),

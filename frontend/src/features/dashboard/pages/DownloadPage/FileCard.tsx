@@ -6,7 +6,7 @@
  * Clicking anywhere on the card toggles its selection.
  */
 import { useCallback } from "react"
-import { motion } from "framer-motion"
+import { motion, easeOut } from "framer-motion"
 import {
   FaFile,
   FaFilePdf,
@@ -17,6 +17,10 @@ import {
   FaLock,
   FaCheck,
   FaDownload,
+  FaPause,
+  FaPlay,
+  FaRotateRight,
+  FaXmark,
   FaUser,
 } from "react-icons/fa6"
 import clsx from "clsx"
@@ -25,6 +29,7 @@ import formatBytes from "@shared/utils/formatBytes"
 import type { FileItem } from "@shared/utils/ApiClient/types"
 import { useI18n } from "@i18n/context/I18nContext"
 import { useAuth } from "@auth/context/AuthContext"
+import type { DownloadItem } from "../../context/TransferContext"
 
 interface FileCardProps {
   file: FileItem
@@ -32,6 +37,10 @@ interface FileCardProps {
   onSelect: (file: FileItem) => void
   onDoubleClick: (file: FileItem) => void
   onToggleVisibility: (file: FileItem) => void
+  download?: DownloadItem
+  onPauseDownload?: (fileId: number) => void
+  onResumeDownload?: (fileId: number) => void
+  onCancelDownload?: (fileId: number) => void
   index: number
 }
 
@@ -58,11 +67,20 @@ export default function FileCard({
   onSelect,
   onDoubleClick,
   onToggleVisibility,
+  download,
+  onPauseDownload,
+  onResumeDownload,
+  onCancelDownload,
   index,
 }: FileCardProps) {
   const { icon: IconComponent, color, bg } = getFileIcon(file.mime_type)
   const { t } = useI18n()
   const { user } = useAuth()
+
+  const isDownloading = download?.status === "downloading"
+  const isPaused = download?.status === "paused"
+  const isDownloadError = download?.status === "error"
+  const isDownloadActive = isDownloading || isPaused || isDownloadError
 
   // Uploader display name; falls back to an id or a placeholder when the
   // uploader account is missing (e.g. soft-deleted user).
@@ -143,20 +161,39 @@ export default function FileCard({
         </p>
       </div>
 
-      {/* Bottom section: visibility badge + quick actions */}
-      <div className="mt-4 flex w-full items-center justify-between border-t border-ui-border pt-3">
-        <span
-          className={clsx(
-            "font-body text-xs font-semibold uppercase tracking-wider",
-            file.is_public ? "text-green-600" : "text-ui-text-muted"
-          )}
-        >
-          {file.is_public ? t("download.filters.public") : t("download.filters.private")}
-        </span>
+      {/* Bottom section: visibility badge (or live download status) + quick actions */}
+      <div className="mt-4 flex w-full items-center justify-between gap-2 border-t border-ui-border pt-3">
+        {isDownloadActive && download ? (
+          <span
+            className={clsx(
+              "truncate font-body text-xs font-semibold tabular-nums",
+              isDownloadError ? "text-ui-danger" : isPaused ? "text-ui-warning" : "text-ui-primary"
+            )}
+          >
+            {isDownloadError
+              ? t("transfers.status.error")
+              : isPaused
+                ? `${t("transfers.status.paused")} · ${download.progress}%`
+                : `${download.progress}%${
+                    download.speedBytesPerSec > 0
+                      ? ` · ${formatBytes(download.speedBytesPerSec, 1)}/s`
+                      : ""
+                  }`}
+          </span>
+        ) : (
+          <span
+            className={clsx(
+              "font-body text-xs font-semibold uppercase tracking-wider",
+              file.is_public ? "text-green-600" : "text-ui-text-muted"
+            )}
+          >
+            {file.is_public ? t("download.filters.public") : t("download.filters.private")}
+          </span>
+        )}
 
         <div className="flex shrink-0 items-center gap-1">
           {/* Toggle public/private for this file only (needs collaborator level) */}
-          {canManage && (
+          {canManage && !isDownloadActive && (
             <button
               onClick={(e) => {
                 e.stopPropagation()
@@ -172,19 +209,90 @@ export default function FileCard({
               {file.is_public ? <FaGlobe className="h-4 w-4" /> : <FaLock className="h-4 w-4" />}
             </button>
           )}
-          {/* Download this file */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              onDoubleClick(file)
-            }}
-            title={t("download.actions.download")}
-            className="rounded-lg p-2 text-ui-text-muted transition-colors hover:bg-ui-base hover:text-ui-primary"
-          >
-            <FaDownload className="h-4 w-4" />
-          </button>
+
+          {/* Download / Pause / Resume / Retry */}
+          {isDownloading ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onPauseDownload?.(file.id)
+              }}
+              title={t("transfers.pause")}
+              aria-label={t("transfers.pause")}
+              className="rounded-lg p-2 text-ui-warning transition-colors hover:bg-ui-base"
+            >
+              <FaPause className="h-4 w-4" />
+            </button>
+          ) : isPaused ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onResumeDownload?.(file.id)
+              }}
+              title={t("transfers.resume")}
+              aria-label={t("transfers.resume")}
+              className="rounded-lg p-2 text-ui-primary transition-colors hover:bg-ui-base"
+            >
+              <FaPlay className="h-4 w-4" />
+            </button>
+          ) : isDownloadError ? (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onResumeDownload?.(file.id)
+              }}
+              title={t("transfers.retry")}
+              aria-label={t("transfers.retry")}
+              className="rounded-lg p-2 text-ui-primary transition-colors hover:bg-ui-base"
+            >
+              <FaRotateRight className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onDoubleClick(file)
+              }}
+              title={t("download.actions.download")}
+              className="rounded-lg p-2 text-ui-text-muted transition-colors hover:bg-ui-base hover:text-ui-primary"
+            >
+              <FaDownload className="h-4 w-4" />
+            </button>
+          )}
+
+          {/* Cancel active/paused/errored download */}
+          {isDownloadActive && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                onCancelDownload?.(file.id)
+              }}
+              title={t("transfers.cancel")}
+              aria-label={t("transfers.cancel")}
+              className="rounded-lg p-2 text-ui-text-muted transition-colors hover:bg-ui-base hover:text-ui-danger"
+            >
+              <FaXmark className="h-4 w-4" />
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Inline progress bar along the bottom edge of the card */}
+      {isDownloadActive && download && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-ui-back">
+          <motion.div
+            className={clsx(
+              "h-full",
+              isDownloadError ? "bg-ui-danger" : isPaused ? "bg-ui-warning" : "bg-ui-primary"
+            )}
+            initial={{ width: "0%" }}
+            animate={{ width: `${download.progress}%` }}
+            transition={{ duration: 0.18, ease: easeOut }}
+            role="progressbar"
+            aria-valuenow={download.progress}
+          />
+        </div>
+      )}
     </motion.div>
   )
 }

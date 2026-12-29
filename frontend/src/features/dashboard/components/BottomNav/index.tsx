@@ -11,6 +11,7 @@ import { FiSettings } from "react-icons/fi"
 import type { IconType } from "react-icons"
 
 import { useI18n } from "@i18n/context/I18nContext"
+import { useTransfers } from "../../context/TransferContext"
 
 type View = "upload" | "download" | "config" | "users"
 
@@ -37,6 +38,8 @@ export const BottomNav: FC<BottomNavProps> = ({ isOwner = false }) => {
   const location = useLocation()
   const navigate = useNavigate()
   const { t } = useI18n()
+  const { activeUploadCount, pausedUploadCount, activeDownloadCount, pausedDownloadCount } =
+    useTransfers()
 
   useEffect(() => {
     const match = ITEMS.find((item) => location.pathname.startsWith(`/dashboard/${item.name}`))
@@ -51,6 +54,18 @@ export const BottomNav: FC<BottomNavProps> = ({ isOwner = false }) => {
         {visibleItems.map((item) => {
           const isActive = activeView === item.name
           const Icon = item.icon
+          const badgeCount =
+            item.name === "upload"
+              ? activeUploadCount + pausedUploadCount
+              : item.name === "download"
+                ? activeDownloadCount + pausedDownloadCount
+                : 0
+          const badgePulse =
+            item.name === "upload"
+              ? activeUploadCount > 0
+              : item.name === "download"
+                ? activeDownloadCount > 0
+                : false
           return (
             <li key={item.name} className="flex-1">
               <button
@@ -59,7 +74,18 @@ export const BottomNav: FC<BottomNavProps> = ({ isOwner = false }) => {
                   isActive ? "text-ui-primary" : "text-ui-text-muted hover:text-ui-text"
                 }`}
               >
-                <Icon className="h-5 w-5" />
+                <span className="relative">
+                  <Icon className="h-5 w-5" />
+                  {badgeCount > 0 && (
+                    <span
+                      className={`absolute -right-2 -top-1.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white ${
+                        badgePulse ? "animate-pulse bg-ui-primary" : "bg-ui-warning"
+                      }`}
+                    >
+                      {badgeCount}
+                    </span>
+                  )}
+                </span>
                 <span className="font-body text-[11px] font-semibold">{t(item.labelKey)}</span>
                 {isActive && <span className="h-1 w-1 rounded-full bg-ui-primary" />}
               </button>

@@ -47,7 +47,15 @@ export const FileContainer: FC<FileContainerProps> = ({
           <p className="text-xs font-medium text-ui-text-muted">{formatBytes(file.size)}</p>
         </div>
         <div className="hidden shrink-0 text-xs font-medium text-ui-text-muted sm:block">
-          {isError ? t("upload.file.error") : isDone ? t("upload.file.completed") : status}
+          {isError
+            ? t("upload.file.error")
+            : isDone
+              ? t("upload.file.completed")
+              : status === "uploading"
+                ? `${t("transfers.status.uploading")} · ${Math.round(percent)}%`
+                : status === "paused"
+                  ? t("transfers.status.paused")
+                  : t("transfers.status.idle")}
         </div>
       </div>
 
